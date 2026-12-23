@@ -1,163 +1,146 @@
-# PDF Chatbot using Generative AI
+# 📄 PDF Chatbot — Retrieval-Augmented Generation
 
-## Overview
-
-PDF Chatbot is an AI-powered application that allows users to upload PDF documents and interact with them through natural language conversations. The system extracts text from PDF files, creates vector embeddings, stores them in a vector database, and uses Retrieval-Augmented Generation (RAG) to provide accurate answers based on the uploaded content.
-
-This project demonstrates the practical implementation of Large Language Models (LLMs), Vector Databases, Embeddings, and Retrieval-Augmented Generation (RAG).
-
----
+A Streamlit application that lets users upload a PDF and ask questions about its contents. It uses document extraction, text chunking, vector embeddings, semantic retrieval, and an LLM to generate context-grounded responses.
 
 ## Features
 
-* Upload one or multiple PDF documents
-* Extract and process PDF content
-* Create embeddings from document text
-* Store embeddings in a vector database
-* Semantic search for relevant document chunks
-* Conversational question-answering interface
-* Context-aware responses using RAG
-* User-friendly web interface built with Streamlit
+- Upload a PDF document through the Streamlit interface.
+- Extract PDF text using LangChain's `PyPDFLoader`.
+- Split extracted content into overlapping chunks.
+- Generate embeddings with the `sentence-transformers/all-MiniLM-L6-v2` model.
+- Index document chunks in a FAISS vector store.
+- Retrieve the top three relevant chunks for a question.
+- Generate an answer with the Groq-hosted `llama-3.1-8b-instant` model.
+- Display retrieved source excerpts alongside the answer.
+- Preserve conversation messages during the Streamlit session.
 
----
+## Architecture
 
-## Tech Stack
+```mermaid
+flowchart TD
+    U[User uploads PDF] --> UI[Streamlit UI]
+    UI --> LOAD[PyPDFLoader]
+    LOAD --> SPLIT[Recursive Character Text Splitter]
+    SPLIT --> EMB[Hugging Face Sentence Transformers]
+    EMB --> FAISS[FAISS Vector Store]
+    Q[User question] --> RET[Retriever: top k = 3]
+    FAISS --> RET
+    RET --> CTX[Relevant document chunks]
+    CTX --> QA[LangChain RetrievalQA]
+    Q --> QA
+    QA --> LLM[Groq LLM: Llama 3.1 8B Instant]
+    LLM --> A[Answer]
+    CTX --> SRC[Source excerpts]
+    A --> UI
+    SRC --> UI
+```
 
-### Programming Language
+## Tech stack
 
-* Python
+| Area | Technology |
+|---|---|
+| Language | Python |
+| User interface | Streamlit |
+| LLM orchestration | LangChain |
+| PDF loading | PyPDFLoader |
+| Text splitting | RecursiveCharacterTextSplitter |
+| Embeddings | Hugging Face Sentence Transformers |
+| Vector store | FAISS |
+| Generation | Groq API — Llama 3.1 8B Instant |
+| Configuration | python-dotenv |
 
-### Frameworks & Libraries
+## Run locally
 
-* Streamlit
-* LangChain
-* PyPDF2 / PDFPlumber
-* FAISS / ChromaDB
-* OpenAI API / Google Gemini API
-* Sentence Transformers
-
-### AI Concepts Used
-
-* Generative AI
-* Retrieval-Augmented Generation (RAG)
-* Vector Embeddings
-* Semantic Search
-* Large Language Models (LLMs)
-
----
-
-## Project Architecture
-
-1. User uploads PDF documents.
-2. PDF text is extracted and cleaned.
-3. Text is split into manageable chunks.
-4. Embeddings are generated for each chunk.
-5. Embeddings are stored in a vector database.
-6. User asks a question.
-7. Relevant chunks are retrieved using semantic similarity.
-8. Retrieved context is sent to the LLM.
-9. The chatbot generates an accurate response.
-
----
-
-## Installation
-
-### Clone Repository
+### 1. Clone the repository
 
 ```bash
-git clone https://github.com/your-username/Pdf_Chatbot.git
+git clone https://github.com/yash22332/Pdf_Chatbot.git
 cd Pdf_Chatbot
 ```
 
-### Create Virtual Environment
+### 2. Create and activate a virtual environment
 
 ```bash
-python -m venv venv
+python -m venv .venv
 ```
 
-### Activate Virtual Environment
+Windows PowerShell:
 
-Windows:
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+macOS / Linux:
 
 ```bash
-venv\Scripts\activate
+source .venv/bin/activate
 ```
 
-Linux/Mac:
-
-```bash
-source venv/bin/activate
-```
-
-### Install Dependencies
+### 3. Install dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
----
+### 4. Configure the Groq API key
 
-## Environment Variables
-
-Create a `.env` file in the project root directory.
-
-Example:
+Create a `.env` file in the project root:
 
 ```env
-GOOGLE_API_KEY=your_api_key
-OPENAI_API_KEY=your_api_key
+GROQ_API_KEY=your_groq_api_key
 ```
 
----
+Do not commit this file or expose your API key in source control.
 
-## Run Application
+### 5. Launch the application
 
 ```bash
 streamlit run app.py
 ```
 
-The application will launch in your browser.
+Streamlit prints the local URL (typically `http://localhost:8501`).
 
----
+## How it works
 
-## Example Use Cases
+1. The user uploads a PDF.
+2. The application writes the uploaded file to a temporary local PDF path.
+3. `PyPDFLoader` extracts its page content.
+4. `RecursiveCharacterTextSplitter` divides the documents into chunks (currently 500 characters with 50 characters of overlap).
+5. Hugging Face embeddings are generated and indexed in FAISS.
+6. The retriever selects the three most relevant chunks for the user's question.
+7. LangChain's RetrievalQA chain sends the question and retrieved context to the Groq model.
+8. The UI displays the answer and source excerpts.
 
-* Research paper analysis
-* Resume screening
-* Legal document review
-* Policy document Q&A
-* Financial report analysis
-* Educational content assistance
+## Example use cases
 
----
+- Asking questions about technical documentation
+- Exploring research papers
+- Finding information in policy documents
+- Reviewing educational material
+- Querying business reports
 
-## Future Enhancements
+## Current implementation notes
 
-* Chat history memory
-* Multi-document comparison
-* OCR support for scanned PDFs
-* Citation-based answers
-* User authentication
-* Cloud deployment
-* Voice interaction
+- The current application code uses one uploaded PDF at a time per processing flow.
+- The current implementation uses FAISS and Hugging Face embeddings; ChromaDB, OpenAI, and Gemini are not part of the active `app.py` pipeline.
+- The answer prompt instructs the model to use the supplied context and say when the answer is not present.
+- Source excerpts are displayed to help users inspect the retrieved material. They are not yet formal page-linked citations.
+- The uploaded file is written to `temp.pdf`; production deployment should use isolated temporary storage and reliably clean up uploaded files.
+- Add authentication, upload-size limits, robust error handling, and deployment configuration before exposing this application to untrusted users.
 
----
+## Potential improvements
 
-## Learning Outcomes
-
-This project demonstrates:
-
-* Prompt Engineering
-* Generative AI Application Development
-* Retrieval-Augmented Generation (RAG)
-* Vector Databases
-* Embedding Models
-* LangChain Framework
-* LLM Integration
-* Streamlit Application Development
-
----
+- Support multiple PDFs and document-level filtering.
+- Add page-number citations and source highlighting.
+- Avoid rebuilding the vector index on every question.
+- Add OCR support for scanned documents.
+- Add automated tests and CI.
+- Improve temporary-file handling and upload validation.
 
 ## Author
 
-Yash Gupta
+**Yash Gupta**  
+[GitHub](https://github.com/yash22332)
+
+---
+Built as a practical exploration of document question-answering with Retrieval-Augmented Generation.
